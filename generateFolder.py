@@ -2,7 +2,8 @@ import os
 import sys
 import subprocess
 
-def run_gnetgen_on_all(input_dir, output_dir, gnetgen_path="./genInstance.sh"):
+
+def run_gnetgen_on_all(input_dir, output_dir, gnetgen_path="./genInstance.sh", nwdesign=False):
    for root, dirs, files in os.walk(input_dir):
       for file in files:
          input_path = os.path.join(root, file)
@@ -18,8 +19,13 @@ def run_gnetgen_on_all(input_dir, output_dir, gnetgen_path="./genInstance.sh"):
             continue
 
          try:
+            if nwdesign:
+               cmd = [gnetgen_path, input_path, output_path, "true"]
+            else:
+               cmd = [gnetgen_path, input_path, output_path]
+
             subprocess.run(
-                  [gnetgen_path, input_path, output_path],
+                  cmd,
                   check=True,
                   stdout=subprocess.DEVNULL,
                   stderr=subprocess.DEVNULL
@@ -30,12 +36,12 @@ def run_gnetgen_on_all(input_dir, output_dir, gnetgen_path="./genInstance.sh"):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("Usage: python generateFolder.py <input_dir> <output_dir> [gnetgen_path]")
-        sys.exit(1)
+   if len(sys.argv) < 3:
+      print("Usage: python generateFolder.py <input_dir> <output_dir> [gnetgen_path]")
+      sys.exit(1)
 
-    input_dir = sys.argv[1]
-    output_dir = sys.argv[2]
-    gnetgen_path = sys.argv[3] if len(sys.argv) > 3 else "./genInstance.sh"
+   input_dir = sys.argv[1]
+   output_dir = sys.argv[2]
+   gnetgen_path = sys.argv[3] if len(sys.argv) > 3 else "./genInstance.sh"
 
-    run_gnetgen_on_all(input_dir, output_dir, gnetgen_path)
+   run_gnetgen_on_all(input_dir, output_dir, gnetgen_path, nwdesign=True)

@@ -1,14 +1,20 @@
 #!/bin/bash
 
 # Check if the correct number of arguments is passed
-if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <gnetgen_input_file> <dimacs_output_file>"
+if [ "$#" -ne 2 ] && [ "$#" -ne 3 ]; then
+  echo "Usage: $0 <gnetgen_input_file> <dimacs_output_file> [generatedesign?: false]"
   exit 1
 fi
 
 # Input and output file paths from the arguments
 GNETGEN_INPUT_FILE="$1"        # Input file for GNETGEN
 DIMACS_OUTPUT_FILE="$2"        # Output file in DIMACS format
+DESIGN="${3:-false}"
+
+# default values for network design problems
+NDESIGN=10
+C_DESIGN_MIN=100
+C_DESIGN_MAX=200
 
 # Temporary file to hold the GNETGEN output
 TEMP_GNETGEN_OUTPUT="gnetgen_output.txt"
@@ -73,7 +79,13 @@ echo "Converting GNETGEN output to DIMACS format..."
     if [[ $ARCS_SECTION -eq 1 ]]; then
       read SRC TGT COST CAP EFF<<<"$line"
       TOTAL_ARCS=$((TOTAL_ARCS + 1))
-      echo "a $SRC $TGT 0.0 $CAP $COST $EFF"
+
+      if [ "$DESIGN" = "true" ]; then
+        DIND=$(( (RANDOM % NDESIGN) + 1 ))
+        echo "a $SRC $TGT 0.0 $CAP $COST $EFF $DIND"
+      else
+        echo "a $SRC $TGT 0.0 $CAP $COST $EFF"
+      fi
 
       # Update MAX_NODE based on src and tgt
       MAX_NODE=$(($SRC > $MAX_NODE ? $SRC : $MAX_NODE))
@@ -90,7 +102,21 @@ echo "Converting GNETGEN output to DIMACS format..."
   done < "$TEMP_GNETGEN_OUTPUT"
 
  # Add the problem line with nodes and arcs count
-  echo "p min $MAX_NODE $TOTAL_ARCS"
+  if [ "$DESIGN" = "true" ]; then
+    echo "p minD $MAX_NODE $TOTAL_ARCS $NDESIGN"
+  else
+    echo "p min $MAX_NODE $TOTAL_ARCS"
+  fi
+
+  # write network design edge data
+  if [ "$DESIGN" = "true" ]; then
+    for ((i=1; i<=NDESIGN; i++)); do
+      # Generate random cost for nwdarc
+      rand_cost=$(awk -v min="$C_DESIGN_MIN" -v max="$C_DESIGN_MAX" -v seed="$RANDOM$i" 'BEGIN{srand(seed); printf "%.6f", min+rand()*(max-min)}')
+
+      echo "e $i 1e20 $rand_cost"
+    done
+  fi
 
 } > "$TEMP_DIMACS_FILE"
 
@@ -105,6 +131,9 @@ echo "Converting GNETGEN output to DIMACS format..."
   # Grep for node lines (lines starting with 'n')
   grep '^n ' "$TEMP_DIMACS_FILE"
 
+  # Grep for network design lines (lines starting with 'e')
+  grep '^e ' "$TEMP_DIMACS_FILE" || true
+
   # Grep for arc lines (lines starting with 'a')
   grep '^a ' "$TEMP_DIMACS_FILE"
 
@@ -112,7 +141,7 @@ echo "Converting GNETGEN output to DIMACS format..."
 
 
 # Clean up
-rm "$TEMP_GNETGEN_OUTPUT"
+#rm "$TEMP_GNETGEN_OUTPUT"
 rm "$TEMP_DIMACS_FILE"
 gzip "$DIMACS_OUTPUT_FILE"
 
